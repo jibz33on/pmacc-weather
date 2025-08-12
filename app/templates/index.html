@@ -1,0 +1,116 @@
+
+{% include 'base.html' %}
+{% block content %}
+<div class="card">
+  <h2>Check weather</h2>
+  <form id="loc-form" onsubmit="return submitCreate(event)">
+    <div class="row">
+      <input type="text" id="location" placeholder="City / Landmark / Postal code" style="flex:1" />
+      <button type="button" onclick="useMyLocation()">Use my location</button>
+      <button type="submit">Get weather</button>
+    </div>
+    <div class="row">
+      <label>Start date: <input type="date" id="start_date"></label>
+      <label>End date: <input type="date" id="end_date"></label>
+      <small>(Leave empty for current + 5‑day forecast)</small>
+    </div>
+  </form>
+</div>
+
+<div id="result" class="card"></div>
+
+<div class="card">
+  <h3>Saved requests</h3>
+  <div id="history"></div>
+</div>
+
+<script>
+async function submitCreate(e){
+  e.preventDefault();
+  const payload = {};
+  const loc = document.getElementById('location').value.trim();
+  const s = document.getElementById('start_date').value;
+  const en = document.getElementById('end_date').value;
+  if (loc) payload.location = loc;
+  if (s) payload.start_date = s;
+  if (en) payload.end_date = en;
+  const res = await fetch('/api/requests', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  const data = await res.json();
+  if(!res.ok){ document.getElementById('result').innerHTML = `<pre>${data.detail||'Error'}</pre>`; return; }
+  renderResult(data);
+  await loadHistory();
+  return false;
+}
+
+async function useMyLocation(){
+  if(!navigator.geolocation){ alert('Geolocation not supported'); return; }
+  navigator.geolocation.getCurrentPosition(async (pos)=>{
+    const {latitude, longitude} = pos.coords;
+    const res = await fetch('/api/requests', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({latitude, longitude})});
+    const data = await res.json();
+    if(!res.ok){ document.getElementById('result').innerHTML = `<pre>${data.detail||'Error'}</pre>`; return; }
+    renderResult(data);
+    await loadHistory();
+  }, (err)=>{ alert('Failed to get location: '+err.message); });
+}
+
+function renderResult(item){
+  const wp = item.weather_payload || {};
+  const cur = wp.current_weather;
+  let html = '';
+  if(cur){
+    html += `<h3>${item.normalized_name} – Now</h3>`;
+    html += `<p>Temperature: <strong>${cur.temperature}°C</strong>, Wind: ${cur.windspeed} km/h</p>`;
+  }
+  if(wp.daily){
+    html += `<h4>5‑day</h4><table><tr><th>Date</th><th>Min °C</th><th>Max °C</th><th>Precip (mm)</th></tr>`;
+    const d = wp.daily;
+    for(let i=0;i<d.time.length;i++){
+      html += `<tr><td>${d.time[i]}</td><td>${d.temperature_2m_min[i]}</td><td>${d.temperature_2m_max[i]}</td><td>${d.precipitation_sum[i]}</td></tr>`;
+    }
+    html += `</table>`;
+  }
+  document.getElementById('result').innerHTML = html || '<em>No data</em>';
+}
+
+async function loadHistory(){
+  const res = await fetch('/api/requests');
+  const data = await res.json();
+  let html = '<table><tr><th>ID</th><th>Name</th><th>Dates</th><th>Actions</th></tr>';
+  for (const r of data){
+    const dates = (r.start_date||'') + (r.end_date? ' → '+r.end_date : '');
+    html += `<tr><td>${r.id}</td><td>${r.normalized_name}</td><td>${dates}</td>
+      <td>
+        <button onclick="doUpdate(${r.id})">Update</button>
+        <button onclick="doDelete(${r.id})">Delete</button>
+      </td></tr>`;
+  }
+  html += '</table>';
+  document.getElementById('history').innerHTML = html;
+}
+
+async function doUpdate(id){
+  const newLoc = prompt('New location (leave blank to keep)');
+  const s = prompt('New start date (YYYY-MM-DD or blank)');
+  const e = prompt('New end date (YYYY-MM-DD or blank)');
+  const payload = {};
+  if(newLoc) payload.location = newLoc;
+  if(s) payload.start_date = s;
+  if(e) payload.end_date = e;
+  const res = await fetch(`/api/requests/${id}`, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+  const data = await res.json();
+  if(!res.ok){ alert(data.detail||'Update error'); return; }
+  renderResult(data);
+  await loadHistory();
+}
+
+async function doDelete(id){
+  if(!confirm('Delete record '+id+'?')) return;
+  const res = await fetch(`/api/requests/${id}`, {method:'DELETE'});
+  if(res.ok){ await loadHistory(); }
+}
+
+loadHistory();
+</script>
+{% endblock %}
+"""

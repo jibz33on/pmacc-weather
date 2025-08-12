@@ -1,0 +1,37 @@
+
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ page_title or 'Weather App' }}</title>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 1rem auto; max-width: 900px; padding: 0 1rem; }
+        header, footer { margin: 1rem 0; }
+        .card { border: 1px solid #eee; border-radius: 12px; padding: 1rem; margin: 0.75rem 0; }
+        .row { display: flex; gap: 1rem; align-items: center; }
+        input, button { padding: 0.5rem 0.75rem; }
+        table { width: 100%; border-collapse: collapse; background-color: #f9f9f9; } 
+        th, td { border: 1px solid #eee; padding: 0.5rem; text-align: left; }
+        h3 { margin-top: 1rem; } 
+      </style>
+  </head>
+  <body>
+    <header>
+      <h1>Weather App – PM Accelerator</h1>
+      <nav>
+        <a href="/">Home</a> · <a href="/info">Info</a> · <a href="/export.json">Export JSON</a> · <a href="/export.csv">Export CSV</a> · <a href="/export.md">Export MD</a>
+      </nav>
+    </header>
+    <main>
+      {% if about_html %} {{ about_html | safe }} {% else %}
+      {% block content %}{% endblock %}
+      {% endif %}
+    </main>
+    <footer>
+      <small>Built by <strong>Jibin Kunjumon</strong>. Uses Open‑Meteo public APIs.</small>
+    </footer>
+  </body>
+</html>
+"""
